@@ -3,3 +3,4 @@ __pycache__/
 /.commit-requests/
 # build123d output; commit a STEP/STL file on purpose with `git add -f`
 /cad/out/
+/rigs/*/cad/out/
