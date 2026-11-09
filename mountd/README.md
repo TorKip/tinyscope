@@ -62,6 +62,16 @@ version on connect (each unanswered one costs a 5 s timeout), the rates
 `:hP#`. With *Reverse* on, INDI stops the opposite direction (`:Ms#` then
 `:Qn#`), so mountd stops the whole axis whichever direction a `:Q` names.
 
+## Jogging the real mount (first hardware test)
+
+`python3 -m mountd.jog` on the Pi, over ssh (`--fake` to try it anywhere). It's a stopgap
+until the GPIO back-end (slice 7): keys move each axis 0.5°…45° at a time and any key stops a
+move. The coils switch off between moves (the gearbox holds). The position is the step count since home, saved
+to `~/.tinyscope/jog.json` during and after every move. Before home it allows ±90° per axis
+from where it started; after `h` (camera along the polar axis, cables untwisted) it holds
+RA ±150° and Dec −35°…100°. Check each axis's direction with a 2° move and fix it with `r`
+**before** setting home. `i` prints the IMU's gravity vector, `[` `]` `\` turn the servo.
+
 ## Conversation tests
 
 The behaviour tests both languages must pass: plain text files in
