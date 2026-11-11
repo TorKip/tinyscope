@@ -1,17 +1,20 @@
-"""Rig 2a guider: the Vimicro webcam behind a 50/180 finder. So far only the M30×1 test rings.
+"""Rig 2a guider: the Vimicro webcam behind a 50/180 finder. So far only the M29.5×0.75 test rings.
 
     /workspaces/state/venvs/cad/bin/python rigs/2a-d3300-eq5/cad/guider.py   # → cad/out/stl/
 
-The finder's eyepiece has a male thread (29.4 over the crests, 1.0 pitch) that screws into the
-tube (28.8 over the crests inside). Both fit M30×1: an internal M30×1 thread measures ~28.9 at
-its crests. Printed threads come out fat on the outside and tight on the inside, so each ring
-set steps the size; print them, try them, and set the sizes below from the one that fits.
+The finder's eyepiece has a male thread (29.4 over the crests) that screws into the tube (28.8
+over the crests inside). The finder is a Synta-type 9×50, whose eyepiece thread adapter makers
+list as M29.5×0.75: nominal 29.5 over the male crests, 28.69 over the internal crests, and
+~0.7 pitch by calipers. (The first rings were M30×1; the two diameters overlap too little for
+a 1.0 pitch, see `pitch_not_too_coarse` in the tests, and the prints bound after a turn.)
+Printed threads come out fat on the outside and tight on the inside, so each ring set steps the
+size; print them, try them, and set the sizes below from the one that fits.
 
-- male rings (`male_29.2` …): screw into the finder tube, for the camera housing's nose.
-- female rings (`female_29.7` …): screw onto the eyepiece's thread, for its storage cap.
+- male rings (`male_29.1` …): screw into the finder tube, for the camera housing's nose.
+- female rings (`female_29.6` …): screw onto the eyepiece's thread, for its storage cap.
 
-Every ring's size is engraved on its top. Print flat, 0.12–0.16 mm layers. The thread flanks
-overhang 60° from vertical (ISO profile); 1 mm pitch threads print fine like that.
+Every ring's size is engraved on its top. Print flat, 0.08–0.12 mm layers: a 0.75 pitch is only
+6–9 layers per turn. The thread flanks overhang 60° from vertical (ISO profile).
 """
 import sys
 from pathlib import Path
@@ -25,10 +28,13 @@ OUT = Path(__file__).parent / "out"
 TUBE_CREST = 28.8                      # tube's internal thread, over its crests
 EYEPIECE_MAJOR = 29.4                  # eyepiece's external thread, over its crests (plastic)
 
-PITCH = 1.0
-MALE_SIZES = (29.2, 29.5, 29.8)        # major Ø of the printed external thread (nominal 30);
-                                       # 29.8 is the tight end: its root clears the tube crest by 0.04/side
-FEMALE_SIZES = (29.7, 29.9, 30.1)      # major Ø of the printed internal thread (crest = major − 1.08)
+PITCH = 0.75
+# The M30×1 prints (2026-11-09): male 29.2 in female 29.7 screwed together best of the three
+# pairs, i.e. this printer wants ≥ 0.5 on the diameter between a printed male and female.
+MALE_SIZES = (29.1, 29.3, 29.5)        # major Ø of the printed external thread (nominal 29.5);
+                                       # 29.1 is the loose end: it engages the tube's crests by 0.15/side
+FEMALE_SIZES = (29.6, 29.8, 30.0)      # major Ø of the printed internal thread (crest = major − 0.81);
+                                       # 30.0 is the loose end: its crests engage the eyepiece by 0.1/side
 THREAD_LEN = 6.0                       # the eyepiece's thread is ~4 mm long; the tube's depth is unmeasured,
                                        # so a male ring that stops before its flange seats may just be too long
 RING_OD = 36.0                         # female rings' outside, and the male rings' grip flange
@@ -79,6 +85,8 @@ def parts():
 
 def main():
     (OUT / "stl").mkdir(parents=True, exist_ok=True)
+    for old in [*(OUT / "stl").glob("male_*.stl"), *(OUT / "stl").glob("female_*.stl")]:
+        old.unlink()                           # earlier ring sizes would linger next to the new ones
     for name, shp in parts().items():
         export_stl(shp, str(OUT / "stl" / f"{name}.stl"))
         print(f"{name}: {shp.volume / 1000:.1f} cm³")

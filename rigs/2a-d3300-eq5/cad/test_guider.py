@@ -12,6 +12,26 @@ import guider as g  # noqa: E402
 PARTS = g.parts()
 CREST = 1.0825 * g.PITCH            # ISO: internal crest Ø = major − 1.0825 P
 ENGAGE = 0.1                        # least thread overlap per side that still holds
+MEASURE_TOL = 0.25                  # calipers on plastic crests, on the diameter
+
+
+def overlap_shortfall(pitch):
+    """How much less (mm, on the diameter) the measured mating pair overlaps than an ISO thread of
+    this pitch would: a male's crests and its nut's crests overlap by 1.0825 P at basic size, and
+    real threads' allowances only make that less. One-sided, so it rules out too coarse a pitch
+    (here > ~0.8) but cannot tell finer ones apart; the crest count does that."""
+    return 1.0825 * pitch - (g.EYEPIECE_MAJOR - g.TUBE_CREST)
+
+
+def pitch_not_too_coarse():
+    """The eyepiece's and the tube's crests overlap about as much as the pitch needs, or more."""
+    d = overlap_shortfall(g.PITCH)
+    assert d <= MEASURE_TOL, f"pitch {g.PITCH}: measured overlap is {d:.2f} mm short"
+
+
+def check_catches_the_m30x1_mistake():
+    d = overlap_shortfall(1.0)
+    assert d > MEASURE_TOL, f"pitch 1.0 passed ({d:.2f} mm short)"
 
 
 def every_ring_is_one_valid_solid():
@@ -40,7 +60,7 @@ def no_overhang_past_the_thread_flanks():
 
 
 def check_catches_a_ledge():
-    ledge = g.male_ring(29.5) + g.cyl(g.RING_OD / 2, 5, 6)      # a lip in mid-air over the thread
+    ledge = g.male_ring(29.3) + g.cyl(g.RING_OD / 2, 5, 6)      # a lip in mid-air over the thread
     bad = [f for f in ledge.faces() if f.center().Z > 0.01 and f.area > 0.5 and f.normal_at(f.center()).Z < -0.87]
     assert bad, "a flat ledge at z 5 passed"
 
@@ -88,19 +108,19 @@ def mesh(male, female):
 
 
 def printed_pair_meshes():
-    """The modelled threads screw together at 0.4 mm on the diameter (male 29.6 in female 30.0)."""
-    m = g.male_ring(29.6)
-    f = g.female_ring(30.0)
+    """The modelled threads screw together at 0.4 mm on the diameter (male 29.4 in female 29.8)."""
+    m = g.male_ring(29.4)
+    f = g.female_ring(29.8)
     v = mesh(m, f)
     assert v < 0.01, f"overlap {v:.2f} mm³ at best phase"
 
 
 def check_catches_a_too_big_male():
-    v = mesh(g.male_ring(30.6), g.female_ring(30.0))
-    assert v > 1, f"male 30.6 in female 30.0 passed ({v:.2f} mm³)"
+    v = mesh(g.male_ring(30.2), g.female_ring(29.8))
+    assert v > 1, f"male 30.2 in female 29.8 passed ({v:.2f} mm³)"
 
 
-CHECKS = [every_ring_is_one_valid_solid, rings_lie_flat, every_ring_carries_its_label,
+CHECKS = [pitch_not_too_coarse, check_catches_the_m30x1_mistake, every_ring_is_one_valid_solid, rings_lie_flat, every_ring_carries_its_label,
           no_overhang_past_the_thread_flanks, check_catches_a_ledge, male_rings_fit_the_measured_tube,
           female_rings_fit_the_measured_eyepiece, printed_pair_meshes, check_catches_a_too_big_male]
 
