@@ -23,7 +23,7 @@ Each slice ends with tests that pass, and later with the same slice in Go.
 | 4 | **Sky maths**: sidereal time from clock and longitude, RA ↔ hour angle, the exact gear ratio (63.684 × 5) to steps | tested against published values | done 2026-10-25 (`sky.py`: Meeus 7.a, 12.a, 12.b to 1 ms; 20 378.9 half-steps per axis turn, one every 4.228 s when tracking). Wired in: `site.py` keeps the site and clock clients set (`:St :Sg :SG :SL :SC`), `:GS#` answers the sidereal time |
 | 5 | **Core motion**: slews at a set speed, tracking, limits (RA ±150°, Dec −35°…100°), backlash take-up in one direction | a fake motor with a fake clock moves as expected | started 2026-10-25: the fake mount's manual moves (`:M`/`:Q` per axis, four rates, park) on a fake clock |
 | 6 | **Pointing log**: commanded vs synced position to CSV | a sync writes a row | |
-| 7 | **GPIO back-end** on the Pi | the RA axis turns from Ekos | |
+| 7 | **GPIO back-end** on the Pi | the RA axis turns from Ekos | first cut 2026-11-11 (`gpio.py`, untested on the Pi) |
 
 ## Running it (the fake mount)
 
@@ -71,6 +71,20 @@ to `~/.tinyscope/jog.json` during and after every move. Before home it allows ±
 from where it started; after `h` (camera along the polar axis, cables untwisted) it holds
 RA ±150° and Dec −35°…100°. Check each axis's direction with a 2° move and fix it with `r`
 **before** setting home. `i` prints the IMU's gravity vector, `[` `]` `\` turn the servo.
+
+## Driving the real mount from KStars (first cut, 2026-11-11)
+
+`mountd/gpio.py` puts the steppers behind the same LX200 server: GoTo at the jog speed,
+tracking at sidereal rate after a GoTo or sync, the arrow buttons, park, the cable limits
+(GoTos outside them are refused). It reads and writes the jog tool's `~/.tinyscope/jog.json`,
+so home and axis directions come from there. On the Pi:
+
+    python3 -m mountd.jog                       # check the position or home (h), then q
+    python3 -m mountd --gpio --host 0.0.0.0 -v --record ~/session.txt
+
+In Ekos: LX200 Basic, Connection → Network, the Pi's address, port 4030. Until the first sync
+mountd assumes RA axis home points at the meridian; sync once on a known star (or a plate
+solve) and the sky positions follow from there. Ctrl-C stops it and saves the position.
 
 ## Conversation tests
 
