@@ -108,12 +108,51 @@ IMU_BOARD = (17.5, 12.7, 1.6)
 IMU_HOLES = (14.0, 4.3, 2.8)    # spacing, centres from the 5-pin edge, diameter
 IMU_AT = (-19.0, -14.0)         # on the lid: x of the board's centre, z of its 5-pin edge (7-pin edge at +z)
 IMU_STANDOFF = 3.5              # board's underside above the lid: room for the header's pin tails
-HOOD_END = 44.5               # hood mouth (y); lens front ≈ 20.3
-SERVO = (8.0, 20.0)           # SG90 shaft (x, z) on the hood
+HOOD_END = 44.5               # hood mouth (y); lens front ≈ 20.3 (LENS_TOP)
+# the SG90's box on the hood (x); the shaft sits at the box's cable end: the real SG90's cable leaves
+# at the shaft end (the printed hood, 2026-10-28), not the far end as first drawn
+SERVO_BOX = (1.8, 25.0)
+SERVO = (SERVO_BOX[1] - 6.2, 20.0)   # SG90 shaft (x, z) on the hood
+SPLINE_BORE = 4.7             # cap's bore onto the spline; 4.6 printed too tight (2026-10-28)
+# the SG90's top is a "double circle": the round top Ø12 round the shaft plus a small one Ø5.4 towards
+# the body's middle, its far edge 8.5 from the shaft, level with the round top or lower (calipers, 2026-11-07/16)
+SERVO_LOBE = (5.8, 2.7)       # centre from the shaft, radius
+CAP_CLEAR_R = 9.0             # cap and arm keep off everything this close to the shaft, below the hub
 SERVO_FLOOR = HY + 2.4        # hood plate top, the servo's bottom
 
-FOV_H, FOV_V = 53.5, 41.4     # the hood's design field (v1's OV5647); kept so the printed hood fits
+# ---------- AHT30 shield (world frame), hooked on the foot's south edge ----------
+FOOT_SOUTH, FOOT_T = -64.0, 10.0    # the foot plate's south face and thickness (as foot() makes it)
+SHIELD_X = (6.0, 38.0)              # clear of the cable groove (x ±3.5) and the column
+SHIELD_Y0, SHIELD_Z0 = -98.0, -36.0 # south face and bottom: hangs below the foot, beside the tripod head
+SHIELD_JAW = (10.0, 28.0)           # x of the jaw and lip; the foot's edge is straight to x 28
+SHIELD_WALL = 2.4
+LOUVRE = (4.0, 2.0, 4.5)            # depth, vertical thickness, pitch: rise 4 > gap 2.5, so they overlap
+# AHT30 breakouts differ by maker; 17 × 10 is the WeAct mini's listing, unverified: MEASURE yours
+AHT30_BOARD = (17.0, 10.0)
+
+FOV_H, FOV_V = 53.5, 41.4    # the hood's design field (v1's OV5647); kept so the printed hood fits
 CAM_FOV = (62.2, 48.8)        # v2.1: IMX219 + stock 3.04 mm lens; the hood clips its outer ~1-2°
+
+# ---------- focus knob (head frame; used with the hood off) ----------
+# The v2.1's lens barrel. Only the slot count is known (4); the rest are guesses from the camera
+# model: MEASURE yours (calipers, or a macro photo with a ruler in it) before printing. Change
+# them here and rerun; the camera model uses the same numbers, so the checks follow.
+LENS_HOLDER_H = 3.2           # square holder's top above the PCB front
+BARREL_D = 6.0                # barrel's outer diameter, where it stands above the holder
+BARREL_H = 1.8                # barrel's height above the holder
+BARREL_OPEN_D = 3.0           # clear opening in the barrel's top face (glass and its rim); the knob keeps off it
+SLOTS = 4                     # slots in the barrel's top face, evenly spaced
+SLOT_W = 0.8                  # slot width (across)
+SLOT_DEPTH = 0.5              # slot depth (along the axis)
+SLOT_R_IN = 1.8               # radius where a slot starts; it runs out through the barrel's edge
+SLOT_PHASE = 0.0              # angle of the first slot from head +x (only moves the 0 tick)
+KNOB_GRIP = FIT               # tabs' play per side in the slots; less if the knob wobbles
+KNOB_D = 42.0                 # dial; the pointer (a filament pin in DOWELS[0], r 22.7) stands 0.8 outside it
+KNOB_L = 12.0                 # barrel's top face → the dial's sky face
+KNOB_CLEAR = 35.0             # half-angle kept clear from the barrel's opening: the field is 31° × 24° half
+KNOB_WALL = 1.6               # cone wall, measured across it
+KNOB_RING_T = 2.4             # dial thickness
+KNOB_TICK = 5.0               # degrees per tick on the rim; every sixth (30°) is long, 0 is wide
 
 
 # ---------- helpers ----------
@@ -205,6 +244,47 @@ def foot():
     arrow = poly((0, 36), (-7, 26), (-2.5, 26), (-2.5, 15), (2.5, 15), (2.5, 26), (7, 26))
     body -= Pos(0, 0, 9.2) * extrude(arrow, 2)
     return body
+
+
+def aht30_shield():
+    """Radiation shield for the AHT30 (ambient temperature + humidity), hooked onto the foot's south
+    edge and hanging below it: out of the fork's sweep (nothing turning comes below z 12), only the
+    roof sees the sky, and the Pi's heat is ~15 cm away.
+    Louvres on three sides slope down and outward (they overlap, so no straight line from the sky or
+    the ground reaches the sensor, but air passes); the bottom is open, the wires leave there.
+    The back wall is the hook's spine: a jaw on the foot's top, a lip under it, slid on from the south.
+    The board is hot-glued to the fin. Prints roof down."""
+    x0, x1 = SHIELD_X
+    y0, y1 = SHIELD_Y0, FOOT_SOUTH - FIT        # back wall's face, FIT off the foot's south face
+    zt, zb = FOOT_T + FIT, SHIELD_Z0            # roof's underside = the jaw's, FIT above the foot
+    ztop, D, yb = zt + SHIELD_WALL, LOUVRE[0], y1 - SHIELD_WALL
+    s = B(x0, x1, yb, y1, zb, ztop)                                    # back wall / spine
+    s += B(x0, x1, y0, y1, zt, ztop)                                   # roof
+    s += B(*SHIELD_JAW, y1, FOOT_SOUTH + 10.0, zt, ztop)               # jaw on the foot's top
+    s += B(*SHIELD_JAW, y1, FOOT_SOUTH + 4.0, -FIT - 2.0, -FIT)        # lip under it
+    s += B(x0, x0 + D, y0, y0 + D, zb, zt) + B(x1 - D, x1, y0, y0 + D, zb, zt)   # front posts
+    # walls: (origin, inward, along): along × inward = +z, so a profile drawn as (inward, up) extrudes along
+    walls = [((x0, y0, 0), (0, 1, 0), (1, 0, 0), x1 - x0),            # south
+             ((x1, y0, 0), (-1, 0, 0), (0, 1, 0), yb - y0),           # east
+             ((x0, yb, 0), (1, 0, 0), (0, -1, 0), yb - y0)]           # west
+    _, tv, pitch = LOUVRE
+    z = zb - D
+    while z < zt:
+        prof = poly((0, z), (0, z + tv), (D, z + tv + D), (D, z + D))   # inner edge higher: down and out
+        for o, n, e, L in walls:
+            s += frame(o, n, e) * extrude(prof, L)
+        z += pitch
+    s &= B(x0, x1, y0, y1, zb, ztop) + B(*SHIELD_JAW, y1, FOOT_SOUTH + 10.0, -FIT - 2.0, ztop)
+    fx = x0 + D + 4.0                                                   # fin, board on its +x face
+    s += B(fx - 1.0, fx + 1.0, (y0 + yb) / 2 - 8.0, (y0 + yb) / 2 + 8.0, -18.0, zt)
+    return s
+
+
+def aht30_loc():
+    """The AHT30 board as glued on the shield's fin: components facing +x (into the louvres)."""
+    fx = SHIELD_X[0] + LOUVRE[0] + 4.0
+    yc = (SHIELD_Y0 + FOOT_SOUTH - FIT - SHIELD_WALL) / 2
+    return frame((fx + 1.05, yc, -13.0), (0, 1, 0), (1, 0, 0))
 
 
 def hub():
@@ -446,14 +526,14 @@ def hood():
     h -= B(-5, 5, y0 - 1, y1 + 1, -5, 5)                                  # aperture
     # servo box: walls up to the ears; thick end walls take the SG90's own screws
     sx, sz = SERVO
-    bx0, bx1 = sx - 6.2, sx + 17.0
+    bx0, bx1 = SERVO_BOX
     bz0, bz1 = sz - 6.3, sz + 6.3
     ear_y = y1 + 15.9
     box = B(bx0 - 5, bx1 + 5, y1 - 0.01, ear_y, bz0 - 1.6, bz1 + 1.6) - B(bx0, bx1, y1 - 1, ear_y + 1, bz0, bz1)
     h += box
     h -= frustum(6, 5, wx, wz, pad=1)                                     # keep the field clear of the box
-    # one screw at the shaft end: the cable channel takes the other end's screw hole
-    h -= Pos(sx - 6.0 - 2.35, 0, sz) * Rot(90, 0, 0) * cyl_z(0.9, -ear_y - 1, -ear_y + 8)
+    # one screw, at the far end: the cable channel at the shaft end takes the other screw hole
+    h -= Pos(sx - 16.8 - 2.35, 0, sz) * Rot(90, 0, 0) * cyl_z(0.9, -ear_y - 1, -ear_y + 8)
     h -= B(24.5, 28.5, y0 - 1, y1 + 4, 16, 24.5)                          # wire slot into the head
     h -= B(24.5, 28.5, y0 - 1, ear_y + 1, sz - 2.4, sz + 2.4)             # cable channel, top to slot
     for x, z in DOWELS:
@@ -472,11 +552,10 @@ def lens_cap():
     cx, cy = -sx, sz                       # cap centre from the shaft; local y = head -z (see build())
     c = fillet(B(cx - hw, cx + hw, cy - hh, cy + hh, 0, 1.6).edges().filter_by(Axis.Z), 3)
     ang = math.degrees(math.atan2(cy, cx))
-    arm = Rot(0, 0, ang) * B(0, math.hypot(cx, cy), -3.5, 3.5, 0, 4.6)
-    arm -= cyl_z(6.6, -1, 2.9)             # clear of the servo's round top
+    arm = Rot(0, 0, ang) * B(0, math.hypot(cx, cy), -3.5, 3.5, 0, 6.0)   # 3.1 thick over the clear zone
     c += arm + cyl_z(4.0, 2.9, 8.0)
-    c -= cyl_z(6.6, -1, 2.9) & cyl_z(6.6, -1, 2.9)
-    c -= cyl_z(2.3, 2.8, 6.5) + cyl_z(1.0, 2.0, 9)                         # spline bore (press) + screw
+    c -= cyl_z(CAP_CLEAR_R, -1, 2.9)        # clear of the round top and the small lobe, at any angle
+    c -= cyl_z(SPLINE_BORE / 2, 2.8, 6.5) + cyl_z(1.0, 2.0, 9)             # spline bore (press) + screw
     return c
 
 
@@ -520,7 +599,13 @@ def cam_v2():
     c = B(-12.5, 12.5, yf, CAM_HOLES[0][1] + 2.0, -1.0, 0)
     for x, y in CAM_HOLES:
         c -= cyl_z(1.1, -2, 1, x=x, y=y)
-    c += B(-LENS_SQ / 2, LENS_SQ / 2, -LENS_SQ / 2, LENS_SQ / 2, 0, 3.2) + cyl_z(3.0, 3.2, 5.0)
+    c += B(-LENS_SQ / 2, LENS_SQ / 2, -LENS_SQ / 2, LENS_SQ / 2, 0, LENS_HOLDER_H)
+    top = LENS_HOLDER_H + BARREL_H
+    barrel = cyl_z(BARREL_D / 2, LENS_HOLDER_H, top) - cyl_z(BARREL_OPEN_D / 2, top - 0.3, top + 1)
+    for k in range(SLOTS):                                                 # local x = -head x
+        a = 180.0 - SLOT_PHASE - k * 360.0 / SLOTS
+        barrel -= Rot(0, 0, a) * B(SLOT_R_IN, BARREL_D, -SLOT_W / 2, SLOT_W / 2, top - SLOT_DEPTH, top + 1)
+    c += barrel
     fx0, fx1, fz0, fz1 = CAM_FLEX
     c += B(-fx1, -fx0, fz0 + 0.3, fz1 - 0.3, 0, 1.5)                        # flex + connector (front); local x = -head x
     c += B(-10, 10, yf, yf + 5, -3.0, -1.0)                                # FFC connector (back)
@@ -537,12 +622,13 @@ def uln2003():
 
 
 def sg90():
-    """Shaft on z at the origin, bottom of the case z = 0. The cable leaves the far end low down
+    """Shaft on z at the origin, bottom of the case z = 0. The cable leaves the shaft end low down
     (ribbon 3.6 × 1.2, MEASURE yours) and is drawn bent straight down, as it goes into the hood."""
     s = B(-6.0, 16.8, -6.1, 6.1, 0, 22.7)
-    s += B(16.8, 18.6, -1.8, 1.8, 2.4, 3.6) + B(17.4, 18.6, -1.8, 1.8, -8.0, 3.6)
+    s += B(-7.8, -6.0, -1.8, 1.8, 2.4, 3.6) + B(-7.8, -6.6, -1.8, 1.8, -8.0, 3.6)
     s += B(-10.7, 21.5, -6.1, 6.1, 15.9, 18.4)
     s += cyl_z(5.9, 22.7, 26.7) & B(-6.0, 6, -6.1, 6.1, 22.7, 26.7)
+    s += cyl_z(SERVO_LOBE[1], 22.7, 26.7, x=SERVO_LOBE[0])                 # the small circle, drawn level
     s += cyl_z(2.4, 26.7, 30.0)
     return s
 
@@ -563,6 +649,44 @@ def sensor_board(w, h):
     return B(-w / 2, w / 2, 0, h, 0, 1.6)
 
 
+
+LENS_TOP = CAM_Y + LENS_HOLDER_H + BARREL_H     # barrel's top face (head y)
+
+
+def focus_knob():
+    """Focus knob for the stock lens, used with the hood off: tabs in the barrel's slots, a hollow
+    cone that keeps the middle of the field clear, and a 42 mm dial with ticks on its rim.
+    The pointer is a filament pin pushed into the hood's lower dowel hole (DOWELS[0]) so it stands
+    ~15 mm out of the front. 5° on the dial is ~1.8 mm at the rim; the lens's sharp zone is roughly
+    ±5° of turn. Local: z = 0 the barrel's top face, +z towards the camera. Prints dial down."""
+    r_in = BARREL_D / 2 + CLEAR                     # skirt round the barrel
+    r_sk = r_in + 1.2
+    r0 = BARREL_OPEN_D / 2                          # clear cone's start, at the barrel's top face
+    t = math.tan(math.radians(KNOB_CLEAR))
+    dr = KNOB_WALL / math.cos(math.radians(KNOB_CLEAR))
+    hub_t = 1.2
+    skirt = min(BARREL_H - 0.5, 2.0)                # stops 0.5 short of the holder (flush with the head's face)
+    R, L = KNOB_D / 2, KNOB_L
+    top = max(r0 + hub_t * t + dr, r_sk)            # meets the hub without a ledge under it
+    k = Pos(0, 0, -L) * Cone(r0 + L * t + dr, top, L - hub_t, align=CCM)                 # cone's outside
+    k += cyl_z(r_sk, -hub_t, skirt) - cyl_z(r_in, 0, skirt + 1)                         # hub and skirt
+    k += cyl_z(R, -L, -L + KNOB_RING_T)                                                   # dial
+    for i in range(SLOTS):                                                                # tabs
+        a = SLOT_PHASE + i * 360.0 / SLOTS
+        k += Rot(0, 0, a) * B(SLOT_R_IN + KNOB_GRIP, r_in + 0.01, -SLOT_W / 2 + KNOB_GRIP, SLOT_W / 2 - KNOB_GRIP,
+                              0, SLOT_DEPTH - 0.1)
+    k -= Pos(0, 0, -L - 0.01) * Cone(r0 + (L + 0.01) * t, r0, L + 0.01, align=CCM)       # the clear cone
+    for i in range(round(360 / KNOB_TICK)):                                               # rim ticks
+        w, d = (1.2, 1.2) if i == 0 else (0.6, 1.0) if i % 6 == 0 else (0.6, 0.5)
+        k -= Rot(0, 0, SLOT_PHASE + i * KNOB_TICK) * B(R - d, R + 1, -w / 2, w / 2, -L - 1, -L + KNOB_RING_T + 1)
+    return k
+
+
+def focus_knob_placed():
+    """The knob on the lens, in the head frame. The hood is off when it is used, so it is not in build()."""
+    return frame((0, LENS_TOP, 0), (1, 0, 0), (0, -1, 0)) * focus_knob()
+
+
 # ---------- assembly ----------
 
 def build():
@@ -573,6 +697,8 @@ def build():
         "hub": (MOUNT * hub(), "print"),
         "ra_wheel": (MOUNT * Pos(0, 0, WHEEL_Z[0]) * ra_wheel(), "print"),
         "ra_clip": (MOUNT * Pos(0, 0, GROOVE[0] + 0.1) * circlip(GROOVE_D, 27), "print"),
+        "aht30_shield": (aht30_shield(), "print"),
+        "aht30": (aht30_loc() * sensor_board(*AHT30_BOARD), "bought"),
     }
     sx, sy = RA_SHAFT
     ph = phase_to_mesh(WHEEL, (0, 0), 0.0, PINION, (sx, sy))
@@ -598,7 +724,7 @@ def build():
         "pi": (frame((0, PI_Y, 0), (1, 0, 0), (0, -1, 0)) * pi3b(), "bought"),
         "jumpers": (frame((0, PI_Y, 0), (1, 0, 0), (0, -1, 0)) * dupont_block(), "bought"),
         "camera": (frame((0, CAM_Y, 0), (-1, 0, 0), (0, 1, 0)) * cam_v2(), "bought"),
-        "servo": (frame((SERVO[0], SERVO_FLOOR, SERVO[1]), (1, 0, 0), (0, 1, 0)) * sg90(), "bought"),
+        "servo": (frame((SERVO[0], SERVO_FLOOR, SERVO[1]), (-1, 0, 0), (0, 1, 0)) * sg90(), "bought"),
         "imu": (frame((IMU_AT[0], BACK + IMU_STANDOFF, IMU_AT[1]), (-1, 0, 0), (0, 1, 0)) * imu_board(), "bought"),
         "compass": (frame((13, BACK + 1.0, -8 - 0.8), (1, 0, 0), (0, 0, 1)) * sensor_board(14, 18), "bought"),
     }
@@ -606,13 +732,14 @@ def build():
 
 
 PRINTED = ["foot", "hub", "ra_wheel", "ra_clip", "fork", "ra_pinion", "dec_pinion", "head_body", "head_lid",
-           "hood", "dec_stub", "cable_stub", "dec_wheel", "stub_clip", "lens_cap"]
+           "hood", "dec_stub", "cable_stub", "dec_wheel", "stub_clip", "lens_cap", "aht30_shield"]
 
 
 COLORS = {"print": (0.93, 0.55, 0.22), "print2": (0.25, 0.55, 0.85), "bought": (0.45, 0.48, 0.52)}
 ACCENT = {"pi": (0.15, 0.55, 0.3), "camera": (0.15, 0.5, 0.3), "uln_ra": (0.15, 0.35, 0.75), "uln_dec": (0.15, 0.35, 0.75),
           "ra_motor": (0.75, 0.75, 0.78), "dec_motor": (0.75, 0.75, 0.78), "servo": (0.2, 0.4, 0.85),
-          "imu": (0.6, 0.2, 0.6), "compass": (0.6, 0.2, 0.6), "jumpers": (0.15, 0.15, 0.15)}
+          "imu": (0.6, 0.2, 0.6), "compass": (0.6, 0.2, 0.6), "aht30": (0.6, 0.2, 0.6),
+          "aht30_shield": (0.92, 0.92, 0.9), "jumpers": (0.15, 0.15, 0.15)}
 SECOND = {"hub", "ra_wheel", "ra_pinion", "dec_pinion", "dec_wheel", "dec_stub", "cable_stub", "head_lid", "lens_cap",
           "ra_clip", "stub_clip"}
 
@@ -637,6 +764,8 @@ def print_pose(name, shp):
         "dec_wheel": lambda s: Rot(0, -90, 0) * s,
         "stub_clip": lambda s: Rot(0, -90, 0) * s,
         "lens_cap": lambda s: Rot(90, 0, 0) * s,            # cap plate down
+        "aht30_shield": lambda s: Rot(180, 0, 0) * s,       # roof down
+        "focus_knob": lambda s: Rot(-90, 0, 0) * s,         # dial down
     }
     s = poses[name](shp)
     bb = s.bounding_box()
@@ -680,6 +809,8 @@ def main():
         pin = Rot(90, 0, 0) * push_pin(grip)                               # lying on a flat
         bb = pin.bounding_box()
         export_stl(Pos(0, 0, -bb.min.Z) * pin, str(OUT / "stl" / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.2)
+    export_stl(print_pose("focus_knob", focus_knob_placed()), str(OUT / "stl" / "focus_knob.stl"),
+               tolerance=0.01, angular_tolerance=0.2)
     write_viewer(glbs, OUT / "tinyscope.html")
     print(f"STL → {OUT / 'stl'}, viewer → {OUT / 'tinyscope.html'}")
 

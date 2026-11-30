@@ -23,7 +23,7 @@ decisions and its mistakes are mine.*
 
 ## The idea
 
-A fork-mounted Raspberry Pi 3B + Pi camera v1 (OV5647, "v1.2/1.3") on a printed
+A fork-mounted Raspberry Pi 3B + Pi camera v2.1 (IMX219, 3.04 mm f/2.0) on a printed
 equatorial wedge, on an ordinary levelled tripod. Pi and camera live in one printed
 unit; only power has to be routed, and Wi-Fi does the rest. 2–4 × 28BYJ-48 +
 ULN2003, SG90 servos as needed, a GY-BMI160 IMU and optionally a GY-271 (QMC5883L)
@@ -36,20 +36,23 @@ better rig.
 ## What to expect, in one paragraph
 
 With the stock lens this is a **wide-field sky camera**, not a telescope. One
-pixel covers about 80″ and the frame is 53.5° × 41.4°, a bit more than the Big
-Dipper. Expect constellations, the Milky Way in a dark sky, the Pleiades as a
+pixel covers about 76″ and the frame is 62° × 49°: the Big Dipper fits about
+twice across. Expect constellations, the Milky Way in a dark sky, the Pleiades as a
 small cluster, Andromeda and the Orion Nebula as smudges a few pixels across,
 meteors, satellites, the ISS, and (from Norway) **aurora**, where the wide field
-is a strength. Jupiter is one pixel and the Moon is about 22 pixels across. A
-single frame reaches roughly the stars the eye sees from a suburb (mag 4–5.5).
-A 15–20 minute stack reaches roughly mag 8–9. These are ±1 mag estimates from
-the photon budget below; my own sky will set the real number.
+is a strength. Jupiter is one pixel and the Moon is about 24 pixels across. A
+single frame reaches roughly mag 5 at 1 s and mag 7 at 10 s, and a 15–20 minute
+stack roughly mag 9–10, **if the lens is in focus**. These are ±1 mag estimates
+from the photon budget below; a soft focus spreads each star over more pixels
+and costs a magnitude or more, and my own sky will set the real number.
 
 ## The surprising part: tracking barely matters for one frame
 
-At 80″/px the sky drifts one pixel in **5.3 s** at the celestial equator, and
-more slowly towards the pole. The OV5647's longest exposure is somewhere
-between 1 s and 3.3 s: sources disagree, so **measuring it is task 1**. So an
+At 76″/px the sky drifts one pixel in **5.1 s** at the celestial equator, and
+more slowly towards the pole. The legacy camera stack accepted a 15 s exposure
+([experiment 0001](docs/experiments/0001-first-light-handheld.md)); the
+libcamera stack's limit is still to be measured. A 10 s frame trails about 2 px
+at the equator and 1 px at Dec 60°, little more than a star's own size, so an
 untracked single frame from a fixed tripod looks almost the same as a tracked
 one. What the mount does buy:
 
@@ -70,8 +73,9 @@ adds on top of that.
 
 | # | Challenge | What it means | What the design does |
 |---|---|---|---|
-| 1 | **Exposure cap** (OV5647) | The hard limit on depth per frame. libcamera's tuning historically capped it far lower than the sensor can do | Measure first (phase 0). Stack many short frames; the mount keeps the field fixed for it |
-| 2 | **1.2 mm aperture** (3.6 mm f/2.9) | Read-noise limited: faint stars need many frames | Stacking (Siril on the Mac). An M12 lens would be the one upgrade worth paying for (see *Purchases*) |
+| 1 | **Exposure cap** (IMX219) | The hard limit on depth per frame. The legacy stack took 15 s (experiment 0001); libcamera's tuning may cap it differently | Measure on the stack the rig ends up on (phase 0). Stack many short frames; the mount keeps the field fixed for it |
+| 2 | **1.5 mm aperture** (3.04 mm f/2.0) | Read-noise limited: faint stars need many frames | Stacking (Siril on the Mac). An M12 lens would be the one upgrade worth paying for (see *Purchases*) |
+| 2b | **Focus** | The stock lens is focused at the factory, and not for infinity. At f/2 the sharp zone is about ±5 µm at the sensor, roughly ±5° of turn on the lens | A printed **focus knob** with a 42 mm dial ([cad/README.md](cad/README.md)), used with the hood off, and `tools/focus.py`, which scores the sharpness of a distant daytime scene. A Bahtinov mask can't work here: the 1.5 mm pupil would need slits ~0.1 mm apart |
 | 3 | **28BYJ-48 gearbox**: 1–3° backlash, ratio 63.684:1 (not 64), weak, slow | Pointing slop of about 0.2–0.6° at the axis after reversals; 0.5% rate error if you assume 64 | Printed 5:1 spur stage on both axes (backlash ÷5, torque ×5, 63.6″ per half-step = 0.8 px). Use the exact ratio. Finish GoTos in the tracking direction. Plate-solve and sync after each slew |
 | 4 | **Printed plain bearings** instead of ball bearings | Some friction and a little slop; zero cost | Big journals (Ø28 RA, Ø22 Dec), 0.2 mm clearance, Vaseline. A little friction helps: it keeps the gear train loaded in one direction |
 | 5 | **Balance** | Off-balance loads that flip side flip the backlash too | The Dec motor (right) balances the RA motor and ULN boards (left) within a few % |
@@ -86,13 +90,17 @@ adds on top of that.
 
 ## The photon budget behind the magnitudes
 
-Aperture area π·0.062² = 0.012 cm². A mag-0 star gives roughly 10⁶ photons/s/cm²
-in the visible, so ~1.1·10⁴ photons/s reach the sensor. With ~25% net efficiency
-(QE × Bayer × filter) that's ~2700 e⁻/s, spread over ~4 px. The sky is ~0.04
-e⁻/s/px (dark site) to ~0.7 (suburb), so **read noise (~4 e⁻) dominates**.
-Detection at SNR 5 then needs ~54 e⁻ per frame: mag ≈ 4.3 at 1 s and ≈ 5.4 at
-3 s. Stacking N frames needs only 40/√N e⁻ per frame: mag ≈ 8.3 for 1000 × 1 s
-and ≈ 8.9 for 300 × 3 s. A warm sensor's dark current lowers these.
+Aperture area π·0.076² = 0.018 cm². A mag-0 star gives roughly 10⁶ photons/s/cm²
+in the visible, so ~1.8·10⁴ photons/s reach the sensor. With ~25% net efficiency
+(QE × Bayer × filter) that's ~4500 e⁻/s, spread over ~4 px **when in focus**.
+The sky is ~0.04 e⁻/s/px (dark site) to ~0.6 (suburb), so **read noise (~4 e⁻)
+dominates** even at 10 s. Detection at SNR 5 then needs ~55 e⁻ per frame at
+1 s (mag ≈ 4.8) and ~60 e⁻ at 10 s in a suburb (mag ≈ 7.2). A stack of
+100 × 10 s needs only ~5 e⁻ per frame: mag ≈ 9.9. These numbers assume the
+4 px; a star smeared over 16 px by poor focus meets four times the read noise
+and loses about a magnitude. A warm sensor's dark current lowers them too.
+(Assumptions unchanged from the v1 version of this page; only the lens and the
+pixel scale are new.)
 
 ## Purchases
 
@@ -107,10 +115,11 @@ IMU ([docs/bom.md](docs/bom.md)):
 - Lubricant: Vaseline.
 
 **The one purchase worth considering later, and why.** An **M12 lens + M12
-holder** for the OV5647 (a 6–8 mm f/1.4–1.6 CCTV lens, ~100–200 kr). The stock
-lens's 1.2 mm aperture is the bottleneck. A 6 mm f/1.4 has a 4.3 mm aperture:
-**~12× the light, about 2.7 magnitudes deeper per frame**. It also gives a
-finer 48″/px, which is where the mount's tracking starts to matter. I'll only
+mount** for the IMX219 (a 6–8 mm f/1.4–1.6 CCTV lens, ~100–200 kr): an IMX219 board
+with an M12 mount, or an M12 holder made for the v2 (the stock holder comes
+off). The stock lens's 1.5 mm aperture is the bottleneck. A 6 mm f/1.4 has a
+4.3 mm aperture: **~8× the light, about 2.3 magnitudes deeper per frame**. It
+also gives a finer 38″/px, which is where the mount's tracking starts to matter. I'll only
 buy it **after** phase 0–1 have shown the baseline: that's the point of the
 project. If your camera is a clone with an M12 mount already (a square holder
 with a threaded barrel), only the lens is needed.
@@ -132,11 +141,16 @@ with a threaded barrel), only the lens is needed.
   behind a lens window; the IMU flat on two pegs on the lid, the compass on edge in a grooved rib; two
   snap hooks. Hex sockets take the **Dec stub** (with the 60-tooth Dec wheel)
   and the hollow **cable stub**, held by a circlip inside.
-- **Hood**: sized exactly to the 53.5° × 41.4° field (plus 1.5°), with the
-  **SG90** in a box on top and a **lens cap** on its spline: darks with nobody there.
+- **Hood**: sized to the v1's 53.5° × 41.4° field (plus 1.5°), from before the
+  switch to the v2.1; it clips the outer edge of the v2.1's 62° × 49° field. The
+  **SG90** sits in a box on top with a **lens cap** on its spline: darks with nobody there.
+- **Focus knob**: tabs in the lens barrel's four slots, a hollow cone that
+  keeps the middle of the field clear, and a 42 mm dial with a tick every 5°,
+  read against a filament pin in the hood's lower dowel hole. Used with the hood
+  off; the barrel's dimensions are guesses until measured (`cad/tinyscope.py`).
 
 Movement: 5:1 on both axes → 20 380 half-steps per axis turn → 63.6″ per
-half-step (0.8 px). Sidereal tracking = one half-step every 4.23 s. Slew at
+half-step (0.84 px). Sidereal tracking = one half-step every 4.23 s. Slew at
 ~500 half-steps/s ≈ 9°/s.
 
 ## Power: header or USB?
@@ -198,7 +212,10 @@ the pin table: [docs/wiring.md](docs/wiring.md).
 
 1. **Phase 0 (no printing):** Pi + camera on the tripod. Measure the longest
    exposure (`rpicam-still --shutter <µs> --gain 8 --raw`, check that the image
-   really brightens), check focus on stars, stack 10 minutes in Siril. **That's
+   really brightens), focus in daylight (hood off, focus knob on, `python3
+   tools/focus.py` aimed at something far away; break the factory glue first and
+   hold the square holder while turning), check the focus on stars (FWHM in
+   Siril), stack 10 minutes in Siril. **That's
    the baseline.**
 2. Test pieces and then the rest, in the order of
    [docs/print-plan.md](docs/print-plan.md).

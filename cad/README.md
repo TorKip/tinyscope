@@ -22,9 +22,11 @@ come out in `cad/out/stl/`, already in print orientation; STEP files hold the th
 | `head_body` | 1 | front face down | PLA/PETG | camera pegs can be heat-staked |
 | `head_lid` | 1 | outer face down | PETG (snap hooks) | posts clamp the Pi; IMU pegs |
 | `hood` | 1 | plate down | any, black if you can | sized to the field +1.5° |
-| `lens_cap` | 1 | cap down | any, black | press on the SG90 spline, horn screw |
+| `lens_cap` | 1 | cap down | any, black | supports under the arm; press on the SG90 spline, horn screw |
+| `focus_knob` | 1 | dial down | PLA/PETG, 100% | not in the assembly (used with the hood off). **Measure the lens barrel first**: `BARREL_*`, `SLOT_*` in `tinyscope.py`. Pointer: a filament pin in the hood's lower dowel hole |
 | `dec_stub`, `cable_stub` | 1 + 1 | axis vertical | PETG, 100% | Dec journals Ø22 |
 | `ra_clip`, `stub_clip` | 1 + 1 | flat | PETG | printed circlips |
+| `aht30_shield` | 1 | roof down | PETG, **white or light** | hooks on the foot's south edge; louvres on three sides, open bottom |
 | push pins | 2 + 2 | lying on a flat | PETG | motor ears; or M3 × 10 screws |
 
 Filament: ~365 cm³ of solid, so roughly 180–220 g at normal walls and infill (the foot is
@@ -41,11 +43,17 @@ over a third of it; a heavier foot steadies the tripod).
 4. Head: camera onto its pegs, ribbon folded round the Pi's lower edge to the CSI connector,
    Pi onto its pegs. IMU flat on the lid's two pegs, 7-pin row away from them, a dab of hot glue on each
    peg (the groove is for an optional compass). Jumpers onto the GPIO.
-5. Head between the tines. Dec stub in from the right, Dec wheel on its hex. Cable stub in from
-   the left, circlip on inside the head. Lid on (snap).
+5. Head between the tines, the Pi's USB end towards the right (Dec motor) tine: the two side
+   sockets are the same, so the head also goes in turned round, and then the USB ports block the
+   cable stub. Dec stub in from the right, Dec wheel on its hex. Cable stub in from the left,
+   circlip on inside the head. Lid on (snap).
 6. Dec motor on the bracket with its pinion on, so the pinion meshes; push pins.
-7. Hood onto the front with two filament pins, servo into its box with the cable bent down into the channel at the cable end (one screw, at the shaft end), cap on
-   the spline with the servo at the "closed" end.
+7. Hood onto the front with two filament pins, servo into its box with its shaft at the channel end and its cable
+   bent down into the channel (the SG90's cable leaves at the shaft end; one screw, at the far
+   end), cap on the spline with the servo at the "closed" end.
+8. AHT30: hot-glue the board to the shield's fin, sensor facing the louvres, wires down and out
+   of the open bottom. Slide the hook onto the foot's south edge from the south, east of the
+   cable groove; the shield hangs below the foot.
 
 ## Frames and numbers
 
@@ -65,4 +73,7 @@ chosen from the head's swing (the check reports the closest pass).
 - gear centre distance and the step size quoted in the README;
 - the bought parts (motors, boards, Pi, camera, IMU, servo) fit their printed parts, with
   known press fits listed in `PRESSED`;
-- the servo drops into the hood with its cable, at every height on the way in.
+- the servo drops into the hood with its cable, at every height on the way in;
+- the AHT30 shield hooks onto the (already printed) foot without overlap or more than the fit's play;
+- the focus knob prints without supports, sits on the lens barrel with its tabs in the slots, clears
+  the head's front, and the pointer pin stands just outside its dial.

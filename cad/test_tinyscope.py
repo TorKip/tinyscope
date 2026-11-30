@@ -35,9 +35,10 @@ ALLOWED = {
     "dec_stub": [("journal's underside round the hex key", 22.0, 22.0, "a ring up to 2 mm wide from the hex flats")],
     "cable_stub": [("circlip groove's upper face", 17.0, 17.0, "a 1 mm ring")],
     "lens_cap": [
-        ("arm's underside over the servo's round top", 9.33, 10.6, "a 10 mm bridge"),
-        ("spline bore's end", 4.6, 4.6, "a 4.6 mm bridge"),
+        ("arm's underside over the servo's top (both circles)", 12.23, 12.44, "a 12.4 mm overhang; print with supports (the old cap did, fine)"),
+        ("spline bore's end", 4.7, 4.7, "a 4.7 mm bridge"),
     ],
+    "aht30_shield": [("lip's top face, the one under the foot", 18.0, 4.15, "a 4 mm ledge")],
 }
 
 failed = 0
@@ -259,14 +260,40 @@ def servo_drops_in():
     assert not bad, "\n      ".join(bad)
 
 
+def shield_hooks_on():
+    """The AHT30 shield's hook slides onto the foot's south edge: no overlap, and no more than the
+    fit's play, so it neither jams nor rattles. The foot is already printed, so this is the one way
+    round: the shield adapts to it."""
+    shield, foot = PARTS["aht30_shield"][0], PARTS["foot"][0]
+    v, d = (shield & foot).volume, shield.distance_to(foot)
+    assert v < 0.01 and d <= ms.FIT + 0.01, f"overlap {v:.2f} mm³, gap {d:.2f} mm"
+
+
 def gears_and_numbers():
     assert abs(ms.CD - 36.0) < 1e-9
     steps = 4096 * 63.68395 / 64 * ms.ZW / ms.ZP           # half-steps per axis turn (gearbox is 63.684:1)
     arcsec = 360 * 3600 / steps
     assert 63 < arcsec < 64.5, arcsec
-    scale = 206.265 * 1.4 / 3.6                               # ″/px, OV5647 1.4 µm, 3.6 mm lens
+    scale = 206.265 * 1.12 / 3.04                             # ″/px, IMX219 1.12 µm, 3.04 mm lens
     print(f"      {steps:.0f} half-steps per axis turn → {arcsec:.1f}″ per half-step = {arcsec / scale:.2f} px; "
           f"sidereal: one half-step every {arcsec / 15.041:.2f} s")
+
+
+def focus_knob_fits():
+    """The focus knob prints without supports, sits on the barrel's top face with its tabs in the
+    slots (no overlap with the camera, whatever SLOTS and SLOT_PHASE say), keeps off the head's
+    front, and the pointer pin stands just outside the dial."""
+    knob = ms.focus_knob_placed()
+    out, _ = problems("focus_knob", ms.print_pose("focus_knob", knob))
+    assert not out, "\n      ".join(out)
+    cam = PARTS["camera"][0]
+    v = (knob & cam).volume
+    assert v < 0.01, f"knob in the camera: {v:.2f} mm³ (tabs miss the slots?)"
+    assert knob.distance_to(PARTS["head_body"][0]) >= 0.3
+    x, z = ms.DOWELS[0]
+    gap = math.hypot(x, z) - ms.FIL_HOLE / 2 - ms.KNOB_D / 2
+    assert 0.3 <= gap <= 2.0, f"pointer {gap:.2f} mm from the dial"
+    assert ms.SLOT_R_IN > ms.BARREL_OPEN_D / 2, "tabs would cover the lens opening"
 
 
 test("every printed part prints without supports (bar the listed bridges)", printable)
@@ -275,6 +302,8 @@ test("every printed part fits a 256 mm bed", fits_the_bed)
 test("gear centre distance and step size", gears_and_numbers)
 test("the motors, boards, Pi and camera fit their printed parts", bought_parts_fit)
 test("the servo drops into the hood with its cable", servo_drops_in)
+test("the AHT30 shield hooks onto the foot", shield_hooks_on)
+test("the focus knob prints, fits the lens and clears the head", focus_knob_fits)
 if "--print-only" in sys.argv:
     sys.exit(1 if failed else 0)
 test("the head clears the fork through Dec −35°…100°", head_clears_the_fork)

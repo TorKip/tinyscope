@@ -63,6 +63,6 @@ why. Being wrong is a result too.
 
 ## Not goals (for tinyscope)
 
-- Deep-sky detail. The stock lens is a 53° × 41° sky camera, by design.
+- Deep-sky detail. The stock lens is a 62° × 49° sky camera, by design.
 - Running all night unattended outdoors. That's rung 4.
 - Being beautiful or polished before it works.

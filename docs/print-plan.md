@@ -48,7 +48,8 @@ Status: what I know has been printed; **reprint** = the design changed after the
 | `push_pin_dec` | 2 | PETG | 0.1 each | 3 | |
 | `head_lid` | 1 | PETG (snap hooks) | 25.8 | 3 | after `imu_test` |
 | `hood` | 1 | any, black | 15.0 | 4 | **reprint** (cable channel, 2026-10-28) |
-| `lens_cap` | 1 | any, black | 2.7 | 4 | |
+| `lens_cap` | 1 | any, black (supports under the arm) | 3.1 | 4 | **reprint** (shaft at the cable end, clears the SG90's small circle, 2026-11-16) |
+| `focus_knob` | 1 | PLA/PETG, 100 % | 4.2 | any | after measuring the lens barrel (`BARREL_*`, `SLOT_*`) |
 
 Per stage (solid): test pieces ~37 g, RA axis ~318 g, head and Dec ~117 g, hood and cap ~18 g.
 
@@ -104,6 +105,16 @@ IMU's holes land on the pegs (`IMU_BOARD`, `IMU_HOLES`: from photos until measur
 
 `hood`, `lens_cap`, black if possible. Not needed for first light; needed for
 automatic darks.
+
+## Any time: focus knob (~4 g)
+
+Measure the lens barrel first (diameter and height above the square holder, the
+opening in its top face, the four slots' width, depth and inner end) and set
+`BARREL_*` and `SLOT_*` in `cad/tinyscope.py`. Then `python cad/test_tinyscope.py
+--print-only` and print it dial down.
+
+**Test:** with the hood off, the knob sits on the barrel without wobble and turns
+the lens; the filament pin in the lower dowel hole stands just outside the dial.
 
 ## Why this order
 
