@@ -8,6 +8,7 @@ compares turns with the same scene and light.
 
     python3 tools/focus.py                 # every ~2 s until Ctrl-C
     python3 tools/focus.py --frames 3      # average 3 frames per reading (steadier, slower)
+    python3 tools/focus.py --shutter 2000  # fixed 2 ms exposure, gain 1: no exposure drift
 
 Nothing else may hold the camera: stop webcamd (OctoPi) or indiserver first.
 Standard library only, like mountd. Uses rpicam-still / libcamera-still (Bookworm/Bullseye
@@ -32,11 +33,17 @@ def roi():
     return f"{(1 - w) / 2:.4f},{(1 - h) / 2:.4f},{w:.4f},{h:.4f}"
 
 
-def command(out):
+def command(out, shutter=None, settle=1.0):
     for tool in ("rpicam-still", "libcamera-still"):
         if shutil.which(tool):
-            return [tool, "-n", "--immediate", "--encoding", "yuv420", "--roi", roi(),
-                    "--width", str(W), "--height", str(H), "-o", out]
+            # --mode: the full-resolution sensor mode, so the crop is native pixels (libcamera
+            # would otherwise pick a 2x2 binned mode for a 640 x 480 output and halve the detail).
+            # Each reading is a new process: with automatic exposure, give it time to settle;
+            # with a fixed shutter (µs) and gain 1 every frame is exposed alike and can be immediate.
+            exp = (["--shutter", str(shutter), "--gain", "1", "--immediate"] if shutter
+                   else ["-t", str(int(settle * 1000))])
+            return [tool, "-n", "--mode", f"{SENSOR[0]}:{SENSOR[1]}", *exp, "--encoding", "yuv420",
+                    "--roi", roi(), "--width", str(W), "--height", str(H), "-o", out]
     if shutil.which("raspiyuv"):
         return ["raspiyuv", "-n", "-t", "800", "-y", "-roi", roi(), "-w", str(W), "-h", str(H), "-o", out]
     sys.exit("no rpicam-still, libcamera-still or raspiyuv found")
@@ -75,10 +82,13 @@ def sharpness(y):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--frames", type=int, default=1, help="frames averaged per reading")
+    ap.add_argument("--shutter", type=int, help="fixed exposure in µs at gain 1 (e.g. 2000 in daylight); "
+                    "steadier scores than automatic exposure")
+    ap.add_argument("--settle", type=float, default=1.0, help="seconds of automatic exposure before each frame")
     a = ap.parse_args()
     fd, out = tempfile.mkstemp(suffix=".yuv", dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
     os.close(fd)
-    cmd = command(out)
+    cmd = command(out, a.shutter, a.settle)
     print(f"using {cmd[0]}; Ctrl-C to stop. Turn the knob between readings.\n")
     best = 0.0
     try:
