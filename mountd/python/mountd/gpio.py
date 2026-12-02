@@ -48,7 +48,7 @@ class GpioMount:
         if self.state.moving:
             raise NotReady("the last run stopped during a move: run `python3 -m mountd.jog` "
                            "to check the position")
-        self.pins = pins if pins is not None else jog.RealPins()
+        self.pins = pins if pins is not None else jog.RealPins(servo=False)   # the cap driver owns the servo
         self.delay, self.sleep, self.clock = delay, sleep, clock
         self.lock = threading.RLock()
         self.ha0, self.dec_off = 0.0, 0.0

@@ -75,8 +75,10 @@ What it does:
 6. Installs INDI: `indiserver` (Debian's `indi-bin`), the camera driver `indi_pylibcamera` in
    `~/venv_indi_pylibcamera`, and two commands: `indi_tinyscope_cap` (the lens cap driver) and
    `tinyscope-indi` (starts the INDI server with both).
-7. Checks: under-voltage since boot, RPi.GPIO imports, mountd's tests pass, INDI is installed, the BMI160
-   on the I²C bus (address 69, after the reboot), and that the camera is detected.
+7. Start on boot: two systemd services, `tinyscope-mountd` (the mount, LX200 on port 4030) and
+   `tinyscope-indi` (camera + lens cap, port 7624). See section 7.
+8. Checks: under-voltage since boot, RPi.GPIO imports, mountd's tests pass, INDI is installed, the BMI160
+   on the I²C bus (address 69, after the reboot), the camera, and whether the services run.
 
 It can be run again any time. The second run after the reboot shows the I²C check too.
 
@@ -86,8 +88,13 @@ It can be run again any time. The second run after the reboot shows the I²C che
     sudo bash pi-setup.sh                         # all checks should say OK now
     vcgencmd get_throttled                        # 0x0 = no under-voltage since boot
     cd ~/tinyscope/mountd/python
+    sudo systemctl stop tinyscope-mountd          # never run the jog tool and mountd at once
     python3 -m mountd.jog                         # check directions, home (h), i = IMU, then q
-    python3 -m mountd --gpio --host 0.0.0.0 -v    # Ekos: LX200 Basic, Network, tinyscope.local:4030
+    sudo systemctl start tinyscope-mountd         # Ekos: LX200 Basic, Network, tinyscope.local:4030
+    journalctl -u tinyscope-mountd -f             # what it does (Ctrl-C leaves it running)
+
+On the first boot `tinyscope-mountd` fails with "not homed": that is expected until the jog tool
+has homed the mount once.
 
 Differences from the old OctoPi card:
 
@@ -99,11 +106,8 @@ Differences from the old OctoPi card:
 ## 5. Camera and lens cap in Ekos
 
 The camera and the cap are INDI devices on the Pi. Ekos on the Mac connects to them over the
-network, next to the LX200 Basic driver it already runs locally for `mountd`. Two programs on
-the Pi, each in its own ssh window (or `tmux`):
-
-    python3 -m mountd --gpio --host 0.0.0.0 -v     # the mount, as before (from ~/tinyscope/mountd/python)
-    tinyscope-indi                                 # camera + cap on port 7624
+network, next to the LX200 Basic driver it already runs locally for `mountd`. On the Pi both
+run as services from boot (section 7): `tinyscope-mountd` and `tinyscope-indi`.
 
 In KStars, **Ekos → profile → Edit**:
 
@@ -146,3 +150,30 @@ Check the camera without INDI first: `rpicam-hello --list-cameras` should list `
 fallback is INDI's own C++ driver `indi_libcamera` from indi-3rdparty, built from source on the
 Pi. That takes hours on a Pi 3B: build with `make -j1` and give it more swap, or it runs out of
 its 1 GB. The scripts at https://gitea.nouspiro.space/nou/astro-soft-build automate it.
+
+## 7. Straight into the garden
+
+Both services start when the Pi boots, so in the garden it only needs power and Wi-Fi.
+
+| | Command (on the Pi) |
+|---|---|
+| Status | `systemctl status tinyscope-mountd tinyscope-indi` |
+| Logs | `journalctl -u tinyscope-mountd -f` (or `-u tinyscope-indi`) |
+| Stop / start | `sudo systemctl stop tinyscope-mountd` / `start` |
+| Camera by hand (`rpicam-*`, `tools/focus.py`) | `sudo systemctl stop tinyscope-indi` first: only one program can hold the camera |
+| Jog tool | `sudo systemctl stop tinyscope-mountd` first |
+| Off | `sudo poweroff`, wait for the green LED to stop, then unplug |
+
+**Indoors, before:** home with the jog tool, start `tinyscope-mountd`, and in Ekos connect, park,
+take one light and one dark (the cap should open and close), and check the longest exposure the
+camera really gives (`ExposureTime` in the FITS header or the `rpicam-still` metadata). Then park
+and `sudo poweroff`. Stopping saves the position in `~/.tinyscope/jog.json`; if nobody turns the
+axes while carrying it out, the mount is still homed at the next boot.
+
+**Outdoors:** level the tripod, point the RA axis north (the wedge sets 60°), power on, wait
+a couple of minutes, start the Ekos profile. Capture & Solve, then Sync, before the first GoTo.
+
+**Never just pull the power.** A power cut mid-write killed the last card. mountd saves its
+position whenever the motors pause (while tracking, after every step), so it survives a power
+cut while tracking; if power goes during a slew it refuses to start next time and the jog tool
+has to check the position.

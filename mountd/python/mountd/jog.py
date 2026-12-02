@@ -117,16 +117,21 @@ class State:
 
 
 class RealPins:
-    """RPi.GPIO, BCM numbering. All eight step pins go low at once: GPIO6 has a boot pull-up."""
+    """RPi.GPIO, BCM numbering. All eight step pins go low at once: GPIO6 has a boot pull-up.
 
-    def __init__(self):
+    servo=False leaves the servo pin alone: mountd --gpio runs next to the INDI cap driver,
+    which claims that pin for each move (with rpi-lgpio a pin claimed by one process is busy
+    for every other)."""
+
+    def __init__(self, servo=True):
         import RPi.GPIO as GPIO          # imported here so --fake runs on the Mac
         self.GPIO = GPIO
         GPIO.setwarnings(False)
         GPIO.setmode(GPIO.BCM)
         for pins in PINS.values():
             GPIO.setup(list(pins), GPIO.OUT, initial=GPIO.LOW)
-        GPIO.setup(SERVO_PIN, GPIO.OUT, initial=GPIO.LOW)
+        if servo:
+            GPIO.setup(SERVO_PIN, GPIO.OUT, initial=GPIO.LOW)
 
     def write(self, pins, levels):
         self.GPIO.output(list(pins), list(levels))

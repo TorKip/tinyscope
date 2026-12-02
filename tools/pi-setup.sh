@@ -20,26 +20,26 @@ step() { printf '\n== %s\n' "$*"; }
 has_pkg() { apt-cache policy "$1" 2>/dev/null | grep -q 'Candidate: [0-9]'; }
 first_pkg() { for p in "$@"; do has_pkg "$p" && { echo "$p"; return; }; done; }
 
-step "1/7 What this is"
+step "1/8 What this is"
 tr -d '\0' < /proc/device-tree/model; echo
 . /etc/os-release; echo "$PRETTY_NAME, Python $(python3 -V | cut -d' ' -f2), user $USER_NAME"
 
-step "2/7 Updates (takes a while on a Pi 3)"
+step "2/8 Updates (takes a while on a Pi 3)"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get -y full-upgrade
 
-step "3/7 Packages"
+step "3/8 Packages"
 camera=$(first_pkg rpicam-apps-lite libcamera-apps-lite)
 gpio=$(first_pkg python3-rpi.gpio python3-rpi-lgpio)
 [[ -n $camera && -n $gpio ]] || { echo "camera ($camera) or GPIO ($gpio) package not found" >&2; exit 1; }
 DEBIAN_FRONTEND=noninteractive apt-get -y install git i2c-tools "$camera" "$gpio"
 echo "camera tools: $camera, GPIO library: $gpio"
 
-step "4/7 I²C on (the BMI160), user in the gpio/i2c/video groups"
+step "4/8 I²C on (the BMI160), user in the gpio/i2c/video groups"
 raspi-config nonint do_i2c 0          # 0 = enable (raspi-config's convention)
 usermod -aG gpio,i2c,video "$USER_NAME"
 
-step "5/7 tinyscope repo in ~/tinyscope, state folder ~/.tinyscope"
+step "5/8 tinyscope repo in ~/tinyscope, state folder ~/.tinyscope"
 if [[ -d $HOME_DIR/tinyscope/.git ]]; then
     as_user git -C "$HOME_DIR/tinyscope" pull --ff-only || echo "(pull failed; left as it is)"
 else
@@ -49,7 +49,7 @@ as_user mkdir -p "$HOME_DIR/.tinyscope"
 [[ -f $HOME_DIR/.tinyscope/jog.json ]] && echo "jog.json is there (restored position)" \
                                        || echo "no jog.json: home by eye with mountd.jog (h)"
 
-step "6/7 INDI: indiserver, the camera driver (indi_pylibcamera) and the lens cap driver"
+step "6/8 INDI: indiserver, the camera driver (indi_pylibcamera) and the lens cap driver"
 # indiserver comes from Debian's indi-bin. indi_pylibcamera is a pip package that must sit in a
 # venv on top of apt's picamera2/numpy/astropy (pip must never replace those: its README).
 VENV=$HOME_DIR/venv_indi_pylibcamera
@@ -79,7 +79,52 @@ else
     echo "indi-bin isn't packaged for this release: build INDI from source (docs/pi-setup.md, step 5)"
 fi
 
-step "7/7 Checks"
+step "7/8 Start on boot: tinyscope-mountd (the mount) and tinyscope-indi (camera + lens cap)"
+# So the Pi can go straight into the garden: power on and Ekos finds both. mountd refuses to
+# start until the mount is homed (mountd.jog), and exits 2 then; that is not retried. SIGINT is
+# what makes mountd save its position (plain SIGTERM would skip it).
+if [[ -x /usr/local/bin/tinyscope-indi ]]; then
+    cat > /etc/systemd/system/tinyscope-indi.service <<EOS
+[Unit]
+Description=tinyscope INDI server: camera (indi_pylibcamera) + lens cap, port 7624
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=$USER_NAME
+ExecStart=/usr/local/bin/tinyscope-indi
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOS
+    systemctl enable tinyscope-indi.service
+fi
+cat > /etc/systemd/system/tinyscope-mountd.service <<EOS
+[Unit]
+Description=tinyscope mount daemon: LX200 on port 4030 (home with mountd.jog first)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=$USER_NAME
+WorkingDirectory=$HOME_DIR/tinyscope/mountd/python
+ExecStart=/usr/bin/python3 -m mountd --gpio --host 0.0.0.0 -v
+KillSignal=SIGINT
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=multi-user.target
+EOS
+systemctl daemon-reload
+systemctl enable tinyscope-mountd.service
+echo "enabled; they start at the next boot. Logs: journalctl -u tinyscope-mountd -f"
+
+step "8/8 Checks"
 fail=0
 t=$(vcgencmd get_throttled | cut -d= -f2)
 if [[ $t == 0x0 ]]; then echo "power: OK (never throttled since boot)"
@@ -102,7 +147,14 @@ if command -v indiserver >/dev/null && [[ -x $VENV/bin/indi_pylibcamera ]]; then
 else echo "INDI: indiserver or indi_pylibcamera missing"; fail=1; fi
 
 cam=$(command -v rpicam-hello || command -v libcamera-hello)
-echo "cameras:"; "$cam" --list-cameras 2>&1 | grep -E 'imx|No cameras' || true
+if systemctl is-active -q tinyscope-indi; then
+    echo "cameras: tinyscope-indi holds the camera (stop it to test: sudo systemctl stop tinyscope-indi)"
+else
+    echo "cameras:"; "$cam" --list-cameras 2>&1 | grep -E 'imx|No cameras' || true
+fi
+for s in tinyscope-mountd tinyscope-indi; do
+    printf '%s: %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null || true)"
+done
 
 echo
 [[ $fail -eq 0 ]] && echo "Done. Reboot now: sudo reboot" || echo "Done, with problems above. Reboot, then run this again."
