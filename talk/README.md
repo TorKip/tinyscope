@@ -11,8 +11,8 @@ URL opens slide 7.
 
 `bg/` is generated (not committed). One rig fills the slide; two to four
 share it as 2 × 2 quadrants (top left, top right, bottom left, bottom right,
-in the order given). Each rig: up to 20 frames (fewer are spread over the 20
-slides), raw Bayer from raspistill JPEGs or FITS from Ekos, optional darks,
+in the order given). Each rig: any number of frames, spread over the 20 slides
+(40 × 10 s gives 20 s per slide), raw Bayer from raspistill JPEGs or FITS from Ekos, optional darks,
 and a crop (fractions x,y,w,h of the frame) that keeps edges and glow out:
 
     python make_stack.py bg \

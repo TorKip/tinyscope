@@ -77,9 +77,9 @@ def read_fits(path):
         hdu = next(h for h in hdul if h.data is not None)
         data, hdr = hdu.data.astype(np.float32), hdu.header
     if data.ndim == 3:                                           # (3, h, w)
-        return np.moveaxis(data, 0, -1) / max(data.max(), 1)
+        return np.moveaxis(data, 0, -1) / (255 if data.max() <= 255 else 65535)
     pat = str(hdr.get("BAYERPAT", "")).strip().upper()
-    data = data / max(np.percentile(data, 99.999), 1)
+    data = data / (1023 if data.max() <= 1023 else 4095 if data.max() <= 4095 else 65535)
     if pat in ("RGGB", "BGGR", "GRBG", "GBRG"):
         return bin_bayer(data, pat)
     return np.repeat(data[..., None], 3, -1)
@@ -203,19 +203,20 @@ def stack_rig(name, pattern, darks, crop, tile):
     paths = sorted({p for part in pattern.split(',') for p in glob.glob(part)})
     if not paths:
         raise SystemExit(f"{name}: no frames match {pattern}")
-    paths = paths[:SLIDES]
-    print(f"{name}: {len(paths)} frames")
+    n = len(paths)
+    marks = {max(1, round(k * n / SLIDES)) for k in range(1, SLIDES + 1)}
+    print(f"{name}: {n} frames")
     dark = np.mean([read_frame(p) for p in sorted(glob.glob(darks))], 0) if darks else 0
 
-    frames = [read_frame(p) - dark for p in paths]               # ~25 MB each, fine for 20
-    lums = np.array([f.mean(-1) for f in frames])
-    fixed = np.median(lums, 0)
+    # two passes, so 40+ frames fit in memory: luminance only for the median
+    fixed = np.median([(read_frame(p) - dark).mean(-1) for p in paths], 0)
     hot = (fixed - ndimage.median_filter(fixed, 5)) > 6 * np.median(np.abs(np.diff(fixed, axis=1)))
     print(f"  {hot.sum()} hot pixels")
 
     first = prev = stars = None
-    total, sums, counts = None, [], None
-    for p, fr in zip(paths, frames):
+    total, sums, counts = None, {}, None
+    for j, p in enumerate(paths, 1):
+        fr = read_frame(p) - dark
         for c in range(3):                                        # patch hot pixels
             fr[..., c][hot] = ndimage.median_filter(fr[..., c], 3)[hot]
         sm = starmap(fr.mean(-1), np.where(hot, fr.mean(-1), fixed))
@@ -234,11 +235,11 @@ def stack_rig(name, pattern, darks, crop, tile):
         valid = ~np.isnan(warped)
         total = np.where(valid, warped, 0) if total is None else total + np.where(valid, warped, 0)
         counts = valid.astype(np.float32) if counts is None else counts + valid
-        sums.append((total.copy(), counts.copy()))
-    frames = None
+        if j in marks:
+            sums[j] = (total.copy(), counts.copy())
 
-    full = sums[-1][0] / np.maximum(sums[-1][1], 1)
-    full[sums[-1][1] < len(paths)] = np.nan                       # edges not covered by every frame
+    full = total / np.maximum(counts, 1)
+    full[counts < n] = np.nan                                     # edges not covered by every frame
     bg = background(full)
     gains = star_gains(full - bg)
     flat = (full - bg) * gains
@@ -253,12 +254,10 @@ def stack_rig(name, pattern, darks, crop, tile):
         ch = int(cw * tile[1] / tile[0])
         x0, y0 = (w - cw) // 2, (h - ch) // 2
 
-    # slide k uses frames 1..m(k); with fewer than 20 frames, spread them out
-    n = len(paths)
+    # slide k uses frames 1..m(k): 40 x 10 s gives two frames (20 s) per slide
     tiles = []
     for k in range(1, SLIDES + 1):
-        m = max(1, round(k * n / SLIDES))
-        s, c = sums[m - 1]
+        s, c = sums[max(1, round(k * n / SLIDES))]
         d = (s / np.maximum(c, 1) - bg) * gains
         lum = d.mean(-1)
         # colour noise: the gains amplify R and B grain, so smooth the colour
@@ -281,7 +280,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")
     ap.add_argument("--rig", nargs=2, action="append", metavar=("NAME", "GLOBS"), required=True,
-                    help="frames: one or more globs separated by commas, sorted by name, first 20 used")
+                    help="frames: one or more globs separated by commas, sorted by name; any number, spread over the 20 slides")
     ap.add_argument("--darks", nargs=2, action="append", metavar=("NAME", "GLOB"), default=[])
     ap.add_argument("--crop", nargs=2, action="append", metavar=("NAME", "X,Y,W,H"), default=[],
                     help="crop as fractions of the frame (default: centred 16:9)")
