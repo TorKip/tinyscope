@@ -1,0 +1,243 @@
+<meta charset="utf-8">
+<title>tinyscope pecha kucha</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work talk, 20 x 20 s, told by one person with photos
+   IDEA a night of exposures: the sky behind the slides is the real stack, one 20 s frame per slide
+   PICTURE the background, full bleed; each slide adds one photo or one large figure on top
+   COLOUR night ground #05070c, starlight ink #eef2ff, warm amber #ffb547 for the counter, cool blue #8fb8ff
+   TYPE Space Grotesk 600 titles + Inter text
+   LAYOUT fixed 1920x1080 stage scaled to the screen; text left on a dark scrim, picture right */
+:root{color-scheme:dark;--bg:#05070c;--ink:#eef2ff;--dim:#b7c0d8;--amber:#ffb547;--blue:#8fb8ff;--card:rgba(10,14,24,.72)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden}
+body{font:16px/1.5 Inter,system-ui,sans-serif}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#000}
+.bg{position:absolute;inset:0;background-size:cover;background-position:center;transition:opacity 1.6s ease}
+#stage.solo #scrim{background:linear-gradient(90deg,rgba(3,5,10,.88) 0%,rgba(3,5,10,.74) 55%,rgba(3,5,10,.4) 100%)}
+#stage.reveal #scrim{background:linear-gradient(90deg,rgba(3,5,10,.7) 0%,rgba(3,5,10,.2) 45%,rgba(3,5,10,0) 70%)}
+#scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(3,5,10,.86) 0%,rgba(3,5,10,.62) 38%,rgba(3,5,10,.18) 70%,rgba(3,5,10,.05) 100%)}
+.slide{position:absolute;inset:0;padding:120px 120px 150px;display:grid;grid-template-columns:minmax(0,760px) minmax(0,1fr);gap:90px;align-items:center;opacity:0;transition:opacity .6s ease;pointer-events:none}
+.slide.on{opacity:1;pointer-events:auto}
+.slide.solo{grid-template-columns:minmax(0,1300px)}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.05;margin:0 0 32px}
+h1{font-size:150px}
+h2{font-size:84px}
+p{font-size:38px;line-height:1.35;margin:0 0 22px;color:var(--dim)}
+p b{color:var(--ink);font-weight:500}
+.pic{align-self:center;justify-self:center;max-height:780px;display:flex;flex-direction:column;align-items:flex-end;gap:14px}
+.pic img{max-width:100%;max-height:740px;border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.6);display:block}
+.pic img.light{background:#fff;padding:24px}
+.credit{font-size:19px;color:#c5cbe0;text-align:right}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:60px;align-self:center}
+.big div{border-top:2px solid rgba(238,242,255,.3);padding-top:24px}
+.big strong{display:block;font:600 120px/1 "Space Grotesk",sans-serif;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
+.big span{font-size:30px;color:var(--dim)}
+.flow{display:flex;flex-direction:column;gap:0;align-self:center}
+.flow div{background:var(--card);border:1px solid rgba(143,184,255,.35);border-radius:14px;padding:26px 34px;font-size:36px}
+.flow div small{display:block;font-size:24px;color:var(--dim)}
+.flow i{display:block;height:54px;width:2px;margin-left:60px;background:var(--blue);position:relative;font-style:normal}
+.flow i::after{content:attr(data-l);position:absolute;left:22px;top:12px;font-size:24px;color:var(--blue);white-space:nowrap}
+.ladder{display:flex;flex-direction:column;gap:22px;align-self:center;width:100%}
+.ladder div{display:grid;grid-template-columns:330px minmax(0,1fr) 150px;align-items:center;gap:24px;font-size:30px}
+.ladder b{min-width:6px;height:40px;background:var(--blue);border-radius:4px;display:block}
+.ladder div:first-child b{background:var(--amber)}
+.ladder em{font-style:normal;color:var(--dim);white-space:nowrap;text-align:right}
+ul{margin:0;padding:0 0 0 40px;font-size:36px;line-height:1.4;color:var(--dim)}
+li{margin-bottom:16px}li b{color:var(--ink);font-weight:500}
+#hud{position:absolute;left:120px;right:120px;bottom:52px;display:flex;align-items:center;gap:36px;font-size:26px;color:var(--dim)}
+#count{white-space:nowrap;font-variant-numeric:tabular-nums}
+#count b{color:var(--ink);font-weight:500}
+#integ{white-space:nowrap;color:var(--amber);font-variant-numeric:tabular-nums}
+#bar{flex:1;height:4px;background:rgba(238,242,255,.18);border-radius:2px;overflow:hidden}
+#fill{height:100%;width:0;background:var(--amber)}
+#hint{position:absolute;right:120px;top:56px;font-size:24px;color:var(--dim);background:var(--card);padding:12px 22px;border-radius:10px;transition:opacity .4s}
+#notes{position:absolute;left:0;right:0;bottom:0;background:rgba(5,7,12,.94);border-top:1px solid rgba(238,242,255,.25);padding:30px 120px 110px;font-size:34px;line-height:1.45;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.bg,.slide{transition:none}}
+</style>
+
+<div id="stage">
+  <div class="bg" id="bgA"></div><div class="bg" id="bgB"></div>
+  <div id="scrim"></div>
+
+  <section class="slide" data-n="Hei! Dette er tinyscope: et lite robotteleskop jeg har bygget det siste par månedene av ting jeg hadde i skuffen, en Raspberry Pi, et Pi-kamera og to billige motorer. Se på himmelen bak meg: det er ett ekte 20-sekunders bilde fra tinyscope. For hver slide legger jeg til ett bilde til.">
+    <div><h1>tinyscope</h1><p>Et robotteleskop for nesten null kroner.</p><p><b>Bak meg:</b> ett ekte 20-sekunders bilde fra tinyscope. Ett til for hver slide.</p></div>
+    <div class="pic"><img class="light" src="img/render.jpg" alt="3D-modell av tinyscope: oransje gaffelmontering med kamerahode"></div>
+  </section>
+
+  <section class="slide" data-n="Drømmen er stor. Dette er Liverpool Telescope på La Palma: et to-meters teleskop som er helt robotisk. Ingen sitter der om natta. Det åpner taket selv, sjekker været, velger neste jobb i køen og tar bildene. Det er slottet i skyene jeg vil forstå.">
+    <div><h2>Slottet i skyene</h2><p>Liverpool Telescope, La Palma: <b>2 meter speil, helt robotisk.</b></p><p>Ingen på vakt. Det åpner taket, sjekker været og jobber seg gjennom en kø hele natta.</p></div>
+    <div class="pic"><img src="img/liverpool.jpg" alt="Liverpool Telescope sin hvite bygning på La Palma"><div class="credit">Foto: Victor R. Ruiz, CC BY 2.0, via Wikimedia Commons</div></div>
+  </section>
+
+  <section class="slide" data-n="Og så er det de virkelig store. Vera C. Rubin-observatoriet i Chile har et speil på 8,4 meter og verdens største digitalkamera, 3,2 gigapiksler. Det fotograferer hele den synlige sørhimmelen på noen få netter, om og om igjen, i ti år.">
+    <div><h2>Rubin-observatoriet</h2><p><b>8,4 m speil. 3,2 gigapiksler.</b></p><p>Hele den synlige sørhimmelen på noen få netter, gang på gang, i ti år.</p></div>
+    <div class="pic"><img src="img/rubin.jpg" alt="Rubin-observatoriet om natta"><div class="credit">Foto: Rubin Observatory/NSF/AURA/B. Quint, CC BY 4.0</div></div>
+  </section>
+
+  <section class="slide" data-n="Og her er Very Large Telescope til ESO. Den gule laseren lager en kunstig stjerne rundt 90 kilometer oppe i atmosfæren. Teleskopet måler hvordan lufta skjelver i lyset fra den, og bøyer speilet sitt hundrevis av ganger i sekundet for å rette det opp.">
+    <div><h2>En stjerne laget av laser</h2><p>ESOs Very Large Telescope lager en <b>kunstig stjerne ca. 90 km opp</b>.</p><p>Speilet bøyes hundrevis av ganger i sekundet for å rette opp luftas skjelving.</p></div>
+    <div class="pic"><img src="img/vlt-laser.jpg" alt="Laserstråle fra VLT mot Melkeveien"><div class="credit">Foto: ESO/Y. Beletsky, CC BY 4.0</div></div>
+  </section>
+
+  <section class="slide" data-n="Jeg begynner ikke der. Jeg begynner på trinn null: en Raspberry Pi 3B og kameramodul v2.1 som jeg allerede hadde. Linsen er tre millimeter. Ambisjonen er ikke vakre bilder, men å forstå hele kjeden, fra motor til programvare.">
+    <div><h2>Trinn null</h2><p>Raspberry Pi 3B og et Pi-kamera v2.1 <b>jeg allerede hadde.</b></p><p>Målet er ikke pene bilder. Målet er å forstå hele kjeden, fra motor til programvare.</p></div>
+    <div class="pic"><img src="img/pi-camera.jpg" alt="Raspberry Pi-kameramodul i et gjennomsiktig deksel"></div>
+  </section>
+
+  <section class="slide solo" data-n="Metoden er enkel. Start med det naive, enkleste som kan virke. Så endrer jeg én ting om gangen, og før jeg gjør det skriver jeg ned hva jeg tror skal skje, med et tall. Så måler jeg, og forklarer hvorfor det traff eller bommet. Bommene er ofte det mest lærerike.">
+    <div><h2>Metoden</h2><ul><li><b>Start naivt.</b> Det enkleste som kan virke.</li><li><b>Én endring om gangen</b>, med en hypotese og et tall.</li><li><b>Mål</b>, og forklar hvorfor det traff eller bommet.</li></ul></div>
+  </section>
+
+  <section class="slide solo" data-n="Litt realisme. Linsen har en åpning på halvannen millimeter. En piksel dekker 76 buesekunder, og bildefeltet er 62 ganger 49 grader. Det er et himmelkamera, ikke et teleskop: Jupiter blir én piksel. Men stjernebilder, Melkeveien og nordlys, det får vi.">
+    <div><h2>Tallene</h2><div class="big"><div><strong>1,5 mm</strong><span>åpning</span></div><div><strong>76″</strong><span>per piksel</span></div><div><strong>62°×49°</strong><span>bildefelt</span></div></div><p style="margin-top:44px">Et himmelkamera, ikke et teleskop: <b>Jupiter blir én piksel.</b></p></div>
+  </section>
+
+  <section class="slide" data-n="Mekanikken er tegnet i kode, med build123d i Python, og 3D-printet. Det er en gaffelmontering på en kile med 60 grader, så den ene aksen peker mot himmelpolen. Fordi modellen er kode, har den også automatiske tester: deler som ikke skal kollidere, og flate undersider som kan printes.">
+    <div><h2>CAD som kode</h2><p>Gaffelmontering på en <b>60° kile</b>, tegnet i Python med build123d og printet.</p><p>Modellen har tester: ingen kollisjoner, flat underside, deler som passer.</p></div>
+    <div class="pic"><img class="light" src="img/exploded.jpg" alt="Sprengskisse av tinyscope-delene"></div>
+  </section>
+
+  <section class="slide" data-n="Første print av motorlommen: motoren gikk ikke ned. Et blått kabeldeksel på motoren traff platen. I modellen overlappet de med 58 kubikkmillimeter, og ingen hadde sjekket det. Så nå finnes en ny test: kjøpte deler skal passe i de printede.">
+    <div><h2>Passer ikke</h2><p>Motoren gikk ikke ned i lomma: kabeldekselet traff platen. <b>58 mm³ overlapp</b> som ingen hadde sjekket.</p><p>Ny test: kjøpte deler skal passe i de printede.</p></div>
+    <div class="pic"><img src="img/motor-pocket2.jpg" alt="28BYJ-48-motor ved siden av den printede motorlomma"></div>
+  </section>
+
+  <section class="slide" data-n="Samme historie med servoen som åpner og lukker linsedekselet. Servoen passet, men ikke med kabelen på. Klaring på 0,2 millimeter. Og den ekte servoen hadde kabelen i motsatt ende av modellen, så dekselet havnet elleve millimeter feil. Virkeligheten vinner alltid over databladet.">
+    <div><h2>0,2 mm for lite</h2><p>Servoen til linsedekselet passet, <b>men ikke med kabelen.</b></p><p>Den ekte servoen hadde kabelen i motsatt ende: dekselet havnet 11 mm feil.</p></div>
+    <div class="pic"><img src="img/sg90.jpg" alt="SG90-servo i den printede holderen"></div>
+  </section>
+
+  <section class="slide" data-n="For å vite hvor teleskopet peker, uten encodere, sitter det en liten akselerometer- og gyrobrikke, en IMU, i hodet. Den kjenner tyngdekraften, og dermed vinkelen. Grovt, men nok til å finne hjem og oppdage at motoren har hoppet over steg.">
+    <div><h2>Hvor peker den?</h2><p>En liten IMU-brikke kjenner tyngdekraften, og dermed <b>vinkelen på hodet.</b></p><p>Grovt, men nok til å finne hjem og se tapte motorsteg.</p></div>
+    <div class="pic"><img src="img/imu.jpg" alt="BMI160 IMU-kort på en printet testbit"></div>
+  </section>
+
+  <section class="slide" data-n="Alt bor i ett hode: Pi, kamera, servo og IMU. Bare strøm går inn, alt annet går over wifi. Og ja, første gang monterte jeg hodet snudd, så USB-pluggen sto i veien for kabelen. To identiske sekskanter er en felle.">
+    <div><h2>Alt i ett hode</h2><p>Pi, kamera, servo og IMU. <b>Bare strøm inn,</b> resten over wifi.</p><p>Første gang satte jeg hodet sammen snudd. To like sekskanter er en felle.</p></div>
+    <div class="pic"><img src="img/pi-in-head.jpg" alt="Raspberry Pi montert i det printede hodet"></div>
+  </section>
+
+  <section class="slide" data-n="Koblingsskjemaet er også kode: et lite Python-skript som eier pinneplanen, tegner figurene og sjekker at ingen pinne er brukt to ganger. To steppermotorer, en servo og en IMU på én GPIO-list.">
+    <div><h2>Kabling som kode</h2><p>Ett skript eier pinneplanen, <b>tegner skjemaet</b> og sjekker at ingen pinne brukes to ganger.</p><p>To steppere, en servo og en IMU på én GPIO-list.</p></div>
+    <div class="pic"><img src="img/wiring.svg" alt="Koblingsskjema for tinyscope"></div>
+  </section>
+
+  <section class="slide" data-n="Programvaren. Jeg ville ikke skrive en egen app. Så Pi-en later som den er et Meade LX200-teleskop, en protokoll fra nittitallet som alle astronomiprogrammer kan. KStars sender kommandoer over nettverket, mountd regner om til motorsteg. Første versjon i Python, Go kommer etterpå.">
+    <div><h2>Pi-en later som den er et LX200</h2><p>En protokoll fra 90-tallet som <b>alle astronomiprogrammer</b> kan snakke.</p><p>mountd er skrevet i Python først, så i Go.</p></div>
+    <div class="flow"><div>KStars / Ekos<small>på Mac-en</small></div><i data-l="LX200 over TCP, wifi"></i><div>mountd<small>på Pi-en: himmelmatte, tracking, grenser</small></div><i data-l="GPIO"></i><div>2 × 28BYJ-48 + 5:1 gir<small>64″ per halvsteg</small></div></div>
+  </section>
+
+  <section class="slide" data-n="Og det virker. Dette er KStars med Ekos. Jeg klikker på en stjerne i kartet, KStars sender GoTo, og den lille printede monteringen snur seg dit. Første test gikk mot en falsk montering i programvare, uten maskinvare. Så kom de ekte motorene.">
+    <div><h2>Klikk på en stjerne</h2><p>KStars sender GoTo, og den printede monteringen <b>snur seg dit.</b></p><p>Først mot en falsk montering i programvare, så mot de ekte motorene.</p></div>
+    <div class="pic"><img src="img/ekos.jpg" alt="Skjermbilde av KStars og Ekos koblet til tinyscope"></div>
+  </section>
+
+  <section class="slide" data-n="Første lys, før monteringen fantes: kameraet håndholdt mot himmelen, med huset i kanten av bildet. Grønt, uskarpt, men stjerner! Det ga meg en baseline: alt som kommer etterpå skal være bedre enn dette.">
+    <div><h2>Første lys</h2><p>Håndholdt, før monteringen fantes. Grønt, uskarpt, <b>men stjerner.</b></p><p>Alt etterpå måles mot dette.</p></div>
+    <div class="pic"><img src="img/first-light.jpg" alt="Første bilde: husvegg i kanten og stjerner på grønn himmel"></div>
+  </section>
+
+  <section class="slide solo" data-n="Bakgrunnen dere ser nå er sytten av tjue bilder fra 13. november, tatt med tracking fra KStars. Trackingen holdt ikke helt: feltet drev rundt 150 piksler på 22 minutter, og vidvinkelen fortegner. Så hvert bilde er rettet inn mot rundt 60 stjerner i programvare før det legges oppå.">
+    <div><h2>Bak meg: 13. november</h2><p><b>20 bilder × 20 sekunder</b>, 21:04 til 21:27.</p><p>Feltet drev ca. 150 piksler. Hvert bilde er rettet inn mot ca. 60 stjerner før det legges oppå. Se støyen forsvinne.</p></div>
+  </section>
+
+  <section class="slide solo" data-n="Det som gikk galt, og det er mye. Fokuset var feil fra fabrikk. Navet på RA-aksen slarket. SD-kortet døde, trolig av et strømbrudd midt i en skriving. Og trackingen drev. Hver feil har blitt en ny test, en ny del eller et nytt verktøy.">
+    <div><h2>Det som gikk galt</h2><ul><li><b>Fokus</b> satt fra fabrikk, ikke for uendelig: printet en fokusknapp.</li><li><b>Slark</b> i RA-navet: limt.</li><li><b>SD-kortet</b> døde: nytt OS, gammelt kort tatt vare på.</li><li><b>Trackingen drev</b>: neste hypotese.</li></ul></div>
+  </section>
+
+  <section class="slide" data-n="Neste trinn er en stige. Hvert trinn endrer så lite som mulig. Lysmengden går med åpningen i andre. Fra halvannen millimeter til et 10-tommers teleskop er det rundt 29 000 ganger mer lys. Hvert trinn får en hypotese og en måling.">
+    <div><h2>Stigen videre</h2><p>Lys samlet ∝ <b>åpning²</b>.</p><p>Fra 1,5 mm til 254 mm er det ca. <b>29 000 ganger</b> mer lys.</p></div>
+    <div class="ladder"><div><span>tinyscope</span><b style="width:.6%"></b><em>1,5 mm</em></div><div><span>Nikon Z6 + 50 mm</span><b style="width:11%"></b><em>28 mm</em></div><div><span>D3300 + 300 mm, EQ5</span><b style="width:21%"></b><em>53 mm</em></div><div><span>10″ LX200</span><b style="width:100%"></b><em>254 mm</em></div></div>
+  </section>
+
+  <section class="slide solo reveal" data-n="Og her er den: alle tjue bildene stablet. 400 sekunder lys gjennom en linse på halvannen millimeter, fra et teleskop til nesten null kroner. Det er like lenge som denne presentasjonen. Takk!">
+    <div><h1 style="font-size:130px">400 sekunder lys</h1><p>Alle 20 bildene stablet. Like lenge som denne presentasjonen.</p><p><b>Takk!</b></p></div>
+  </section>
+
+  <div id="hud"><span id="count"></span><div id="bar"><div id="fill"></div></div><span id="integ"></span></div>
+  <div id="hint">Mellomrom: start / pause · ← → bla · N notater · F fullskjerm</div>
+  <div id="notes" hidden></div>
+</div>
+
+<script>
+{
+  const SECONDS = 20;
+  const slides = [...document.querySelectorAll('.slide')];
+  const stage = document.getElementById('stage');
+  const bgs = [document.getElementById('bgA'), document.getElementById('bgB')];
+  const fill = document.getElementById('fill');
+  const count = document.getElementById('count');
+  const integ = document.getElementById('integ');
+  const hint = document.getElementById('hint');
+  const notes = document.getElementById('notes');
+  let i = 0, running = false, elapsed = 0, last = 0, front = 0;
+
+  // preload the stacks so the crossfades never wait
+  const stackUrl = k => `bg/stack${String(k).padStart(2, '0')}.jpg`;
+  for (let k = 1; k <= slides.length; k++) { const im = new Image(); im.src = stackUrl(k); }
+
+  const fit = () => {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${s}) translate(-50%,-50%)`;
+  };
+  const ro = new ResizeObserver(fit); ro.observe(document.documentElement); fit();
+
+  const fmt = sec => sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)} min${sec % 60 ? ' ' + (sec % 60) + ' s' : ''}`;
+
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    elapsed = 0;
+    slides.forEach((s, k) => s.classList.toggle('on', k === i));
+    stage.classList.toggle('solo', slides[i].classList.contains('solo'));
+    stage.classList.toggle('reveal', slides[i].classList.contains('reveal'));
+    const next = bgs[1 - front];
+    next.style.backgroundImage = `url(${stackUrl(i + 1)})`;
+    next.style.opacity = 1; bgs[front].style.opacity = 0; front = 1 - front;
+    count.innerHTML = `<b>${i + 1}</b> / ${slides.length}`;
+    integ.textContent = `${i + 1} × 20 s = ${fmt((i + 1) * 20)} lys`;
+    notes.textContent = slides[i].dataset.n || '';
+    fill.style.width = '0%';
+    try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) {}
+  }
+
+  function tick(t) {
+    if (running) {
+      elapsed += (t - last) / 1000;
+      if (elapsed >= SECONDS) {
+        if (i < slides.length - 1) show(i + 1);
+        else { running = false; elapsed = SECONDS; }
+      }
+      fill.style.width = (Math.min(elapsed, SECONDS) / SECONDS * 100) + '%';
+    }
+    last = t;
+    requestAnimationFrame(tick);
+  }
+
+  function toggle() {
+    running = !running;
+    hint.style.opacity = running ? 0 : 1;
+    hint.textContent = running ? '' : (elapsed ? 'Pause · mellomrom fortsetter' : 'Mellomrom: start / pause · ← → bla · N notater · F fullskjerm');
+  }
+
+  addEventListener('keydown', e => {
+    if (e.key === ' ' || e.key === 'p' || e.key === 'P') { e.preventDefault(); toggle(); }
+    else if (e.key === 'ArrowRight' || e.key === 'PageDown') show(i + 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') show(i - 1);
+    else if (e.key === 'Home') { show(0); if (running) toggle(); }
+    else if (e.key === 'n' || e.key === 'N') notes.hidden = !notes.hidden;
+    else if (e.key === 'f' || e.key === 'F') {
+      const d = document;
+      (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {});
+    }
+  });
+  stage.addEventListener('click', e => { if (!e.target.closest('#notes')) toggle(); });
+
+  const start = parseInt(location.hash.slice(1), 10);
+  show(Number.isFinite(start) ? start - 1 : 0);
+  requestAnimationFrame(t => { last = t; requestAnimationFrame(tick); });
+}
+</script>
